@@ -1,10 +1,11 @@
+
 """Predicción sobre un CSV de flujos usando un modelo ya entrenado con train.py."""
 import argparse
 
 import joblib
 import pandas as pd
 
-from src.config import ID_COL, MODELS_DIR
+from src.config import CATEGORICAL_COLS, ID_COL, MODELS_DIR
 
 
 def load_bundle(task: str, model: str) -> dict:
@@ -19,21 +20,61 @@ def load_bundle(task: str, model: str) -> dict:
 
 
 def validate_input(df: pd.DataFrame, expected: list[str]) -> pd.DataFrame:
-    """Verifica que estén todas las columnas que vio el modelo y las devuelve en el mismo orden."""
+    """
+    Valida las columnas de entrada y devuelve los datos en el orden esperado.
+
+    - Rechaza columnas faltantes.
+    - Ignora columnas adicionales e ID.
+    - Convierte valores numéricos representados como texto.
+    - Rechaza texto no numérico en variables numéricas.
+    - Rechaza valores infinitos.
+    - Conserva valores faltantes (NaN).
+    """
     missing = [c for c in expected if c not in df.columns]
     if missing:
         raise ValueError(f"Faltan columnas en el CSV de entrada: {missing}")
+
     extra = [c for c in df.columns if c not in expected and c != ID_COL]
     if extra:
         print(f"Aviso: se ignoran columnas que el modelo no usa: {extra}")
-    return df[expected]
+
+    X = df[expected].copy()
+
+    numeric_cols = [
+        col for col in expected
+        if col not in CATEGORICAL_COLS
+    ]
+
+    for col in numeric_cols:
+        original = X[col]
+        converted = pd.to_numeric(original, errors="coerce")
+
+        invalid = original.notna() & converted.isna()
+        if invalid.any():
+            examples = original[invalid].head(5).tolist()
+            raise ValueError(
+                f"La columna numérica '{col}' contiene valores no numéricos. "
+                f"Ejemplos: {examples}"
+            )
+
+        infinite = converted.isin([float("inf"), float("-inf")])
+        if infinite.any():
+            rows = X.index[infinite].tolist()[:5]
+            raise ValueError(
+                f"La columna numérica '{col}' contiene valores infinitos. "
+                f"Filas de ejemplo: {rows}"
+            )
+
+        X[col] = converted
+
+    return X
 
 
 def predict(df: pd.DataFrame, task: str, model: str) -> pd.DataFrame:
-    """Devuelve un DataFrame con la predicción (y su probabilidad) para cada flujo."""
+    """Devuelve un DataFrame con la predicción y su probabilidad para cada flujo."""
     bundle = load_bundle(task, model)
     pipeline = bundle["pipeline"]
-    expected = list(pipeline.feature_names_in_)   # las columnas con las que se entrenó
+    expected = list(pipeline.feature_names_in_)
     X = validate_input(df, expected)
 
     out = pd.DataFrame(index=df.index)
@@ -43,23 +84,31 @@ def predict(df: pd.DataFrame, task: str, model: str) -> pd.DataFrame:
     if task == "binary":
         proba = pipeline.predict_proba(X)[:, 1]
         threshold = bundle["threshold"]
-        if threshold is None:                      # la regla sin IA no tiene umbral
+
+        if threshold is None:
             pred = pipeline.predict(X)
         else:
             pred = (proba >= threshold).astype(int)
+
         out["prob_ataque"] = proba.round(4)
         out["prediccion"] = pred
-        out["etiqueta"] = pd.Series(pred, index=df.index).map({0: "normal", 1: "ataque"})
+        out["etiqueta"] = pd.Series(pred, index=df.index).map(
+            {0: "normal", 1: "ataque"}
+        )
     else:
-        proba = pipeline.predict_proba(X)          # una columna por clase
-        pred_idx = proba.argmax(axis=1)            # la clase con mayor probabilidad
+        proba = pipeline.predict_proba(X)
+        pred_idx = proba.argmax(axis=1)
+
         out["categoria"] = bundle["label_encoder"].inverse_transform(pred_idx)
         out["prob_categoria"] = proba.max(axis=1).round(4)
+
     return out
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Predicción de flujos de red con un modelo entrenado")
+    parser = argparse.ArgumentParser(
+        description="Predicción de flujos de red con un modelo entrenado"
+    )
     parser.add_argument("--input", required=True, help="CSV con los flujos a clasificar")
     parser.add_argument("--task", choices=["binary", "multiclass"], default="binary")
     parser.add_argument("--model", choices=["heuristic", "lr", "xgb"], default="xgb")
