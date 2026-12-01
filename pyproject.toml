@@ -31,6 +31,9 @@ dev = [
 analysis = [
     "shap==0.54.1",
 ]
+demo = [
+    "streamlit==1.67.0",
+]
 
 [build-system]
 requires = ["setuptools>=77.0"]
