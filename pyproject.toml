@@ -11,29 +11,37 @@ authors = [
     { name = "Lautaro Niccolini" },
 ]
 
-# Versiones exactas para que los resultados se puedan reproducir.
-# requirements.txt tiene además todas las dependencias transitivas fijadas.
+# Dependencias necesarias para entrenar, evaluar y ejecutar el detector.
 dependencies = [
     "pandas==3.0.6",
     "numpy==2.5.3",
-    "scipy==1.18.1",
     "scikit-learn==1.9.1",
     "xgboost==3.4.1",
     "joblib==1.6.0",
     "matplotlib==3.11.2",
-    "ipykernel==7.4.0",
 ]
 
 [project.optional-dependencies]
+# Pruebas automatizadas.
 dev = [
     "pytest==9.2.0",
 ]
+
+# Interpretabilidad y análisis del modelo.
 analysis = [
     "shap==0.54.1",
 ]
+
+# Aplicación web.
 demo = [
     "streamlit==1.67.0",
     "plotly==6.9.0",
+]
+
+# Ejecución de notebooks de análisis exploratorio.
+notebooks = [
+    "ipykernel==7.4.0",
+    "scipy==1.18.1",
 ]
 
 [build-system]
