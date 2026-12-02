@@ -1,5 +1,4 @@
-
-<div align="center">
+ <div align="center">
 
 # Detección de intrusiones en redes con Machine Learning
 
@@ -19,6 +18,7 @@
 
 - [Demo](#-demo)
 - [Sobre el proyecto](#-sobre-el-proyecto)
+- [Priorización operativa de alertas](#-priorización-operativa-de-alertas)
 - [El dataset](#-el-dataset)
 - [Metodología](#-metodología)
 - [Resultados](#-resultados)
@@ -41,7 +41,13 @@ La aplicación permite:
 - Cargar un archivo CSV con flujos de red.
 - Clasificar cada flujo como normal o ataque.
 - Consultar la probabilidad estimada de ataque.
-- Descargar las predicciones en un nuevo archivo CSV.
+- Priorizar automáticamente las alertas generadas por el modelo.
+- Identificar cuatro niveles de prioridad: Crítica, Alta, Media y Baja.
+- Consultar los motivos de priorización y los indicadores contextuales de actividad.
+- Visualizar la distribución de las alertas según su prioridad.
+- Filtrar los resultados por clasificación y nivel de prioridad.
+- Ordenar las alertas según su puntaje de prioridad.
+- Descargar las predicciones y la información de priorización en un archivo CSV.
 
 La siguiente imagen muestra una ejecución real del módulo de inferencia con los 20 flujos de ejemplo del repositorio:
 
@@ -80,19 +86,12 @@ Se compararon dos modelos de referencia (una heurística y un clasificador de cl
 En el conjunto de test, XGBoost obtuvo:
 
 - **Recall:** 98,26 %.
-- **F1-score:** 0,898.
+- **F1-score:** 0,8984.
 - **Tasa de falsos positivos (FPR):** 25,09 %.
 
 El modelo detecta la mayoría de los ataques, pero todavía genera demasiadas falsas alarmas. No alcanza el criterio establecido para la FPR, que era no superar el 16,74 % de la heurística de referencia.
 
 Esta limitación fue estudiada mediante experimentos de eliminación de variables y análisis de falsos positivos con SHAP. Los resultados y sus limitaciones se documentan en la sección de análisis.
-
-La documentación de planificación y desarrollo también está disponible:
-
-- [Project Charter](docs/project/PROJECT_CHARTER_CORREGIDO.md).
-- [Plan de implementación](docs/project/PLAN_IMPLEMENTACION.md).
-- [Auditoría de viabilidad](docs/project/AUDITORIA_VIABILIDAD.md).
-- [Resumen del proyecto](docs/project/RESUMEN_PROYECTO.md).
 
 ### Contexto académico
 
@@ -113,6 +112,88 @@ La documentación de planificación y desarrollo también está disponible:
 - [Plotly](https://plotly.com/python/) y [matplotlib](https://matplotlib.org/) — visualización de resultados.
 - [Docker](https://www.docker.com/) — ejecución en contenedor.
 - [pytest](https://docs.pytest.org/) — pruebas automatizadas.
+
+La documentación de planificación y desarrollo también está disponible:
+
+- [Project Charter](docs/project/PROJECT_CHARTER_CORREGIDO.md).
+- [Plan de implementación](docs/project/PLAN_IMPLEMENTACION.md).
+- [Auditoría de viabilidad](docs/project/AUDITORIA_VIABILIDAD.md).
+- [Resumen del proyecto](docs/project/RESUMEN_PROYECTO.md).
+
+---
+
+## 🚨 Priorización operativa de alertas
+
+Además de clasificar los flujos de red, el sistema incorpora una capa de priorización operativa que permite organizar las alertas generadas por el modelo binario.
+
+El objetivo es facilitar la revisión de los resultados y ayudar a identificar qué alertas requieren mayor atención.
+
+Cada flujo clasificado como ataque recibe un puntaje de prioridad calculado a partir de la probabilidad estimada por XGBoost:
+
+\[
+\text{Puntaje de prioridad} = \text{Probabilidad de ataque} \times 100
+\]
+
+A partir de ese puntaje, las alertas se distribuyen en cuatro niveles:
+
+| Nivel | Puntaje |
+|---|---:|
+| Crítica | 85 o superior |
+| Alta | 70 a 84,99 |
+| Media | 50 a 69,99 |
+| Baja | Inferior a 50 |
+
+Los flujos clasificados como normales reciben la categoría **No aplica**, ya que no constituyen alertas de ataque.
+
+### Información contextual
+
+La aplicación también incorpora motivos de priorización que utilizan indicadores de actividad de los flujos para aportar contexto sobre las alertas.
+
+Se consideran características relacionadas con la frecuencia y actividad de los servicios y las conexiones, como:
+
+- `ct_srv_src`
+- `ct_srv_dst`
+- `ct_dst_src_ltm`
+- `ct_src_dport_ltm`
+- `ct_dst_sport_ltm`
+- `ct_dst_ltm`
+- `ct_src_ltm`
+
+Estos indicadores permiten identificar actividad destacada dentro del conjunto de flujos analizado y complementar la información presentada al usuario.
+
+No modifican el puntaje de prioridad ni el ordenamiento de las predicciones.
+
+### Funcionalidades incorporadas
+
+- Asignación automática de niveles de prioridad.
+- Cálculo de un puntaje asociado a la probabilidad de ataque.
+- Generación de motivos contextuales para facilitar la interpretación.
+- Visualización de la cantidad de alertas por nivel.
+- Filtros por prioridad y clasificación.
+- Ordenamiento de alertas por puntaje.
+- Exportación de resultados con la información de priorización.
+
+### Evaluación de la priorización
+
+Se implementó una evaluación específica para comprobar el comportamiento de la nueva capa sobre 53.888 alertas.
+
+Se comparó el ordenamiento original por probabilidad de ataque con el ordenamiento por puntaje de prioridad. Ambos produjeron los mismos resultados de precisión, recall y falsos positivos para los distintos tamaños de selección evaluados.
+
+Esto es consistente con el diseño de la funcionalidad: el puntaje de prioridad es una transformación monótona de la probabilidad de ataque, por lo que conserva el orden relativo de las alertas.
+
+Los resultados se encuentran en:
+
+`reports/metrics/prioritization_evaluation.json`
+
+### Consideraciones y limitaciones
+
+- El puntaje de prioridad es una transformación de la probabilidad estimada por el modelo, no una nueva probabilidad calibrada de riesgo.
+- Los niveles de prioridad son criterios operativos definidos para organizar las alertas.
+- Los indicadores contextuales complementan la interpretación, pero no representan una explicación causal del comportamiento.
+- La priorización no modifica las predicciones originales ni mejora por sí misma las métricas del clasificador.
+- Su finalidad es facilitar la interpretación y la gestión de los resultados desde la aplicación.
+
+La funcionalidad está implementada en `src/prioritization.py`, integrada con el módulo de inferencia y disponible en el dashboard de Streamlit.
 
 ---
 
@@ -198,6 +279,14 @@ El proyecto incorpora una comprobación operativa que evita repetir accidentalme
 Además de las métricas generales, se analizaron los falsos positivos y las limitaciones de la clasificación multiclase.
 
 Se realizaron experimentos de eliminación de variables relacionadas con TTL y se utilizó SHAP para estudiar qué características influyen en las predicciones del modelo.
+
+### 7. Priorización operativa
+
+Se incorporó una etapa posterior a la clasificación binaria para organizar las alertas según la probabilidad estimada por el modelo.
+
+Esta etapa asigna niveles de prioridad y genera información contextual sobre la actividad de los flujos. Se mantiene separada de la lógica de clasificación para conservar las predicciones originales.
+
+También se desarrolló una evaluación específica para verificar que la priorización conserva el ordenamiento de las alertas y no altera las métricas del detector.
 
 ---
 
@@ -289,6 +378,8 @@ Los resultados muestran que XGBoost es el modelo con mejor rendimiento global en
 - En clasificación binaria, la tasa de falsos positivos aumenta considerablemente al pasar de validación a test.
 - En clasificación multiclase, algunas categorías tienen un rendimiento muy inferior al de otras.
 
+La capa de priorización operativa mejora la organización y presentación de las alertas, pero no modifica estas limitaciones predictivas.
+
 Por lo tanto, el modelo constituye una solución funcional y evaluada, pero todavía requiere mejoras antes de considerarse adecuado para un entorno de producción.
 
 ---
@@ -322,21 +413,26 @@ ml-network-intrusion-detection-final/
 ├── notebooks/                     # Análisis exploratorio
 │
 ├── reports/
-│   └── metrics/                   # Métricas en formato JSON
+│   └── metrics/                   # Métricas y resultados en JSON
+│       └── prioritization_evaluation.json
 │
 ├── src/
 │   ├── baselines.py
 │   ├── config.py
 │   ├── data.py
 │   ├── evaluate.py
+│   ├── evaluate_prioritization.py # Evaluación de la priorización
 │   ├── features.py
 │   ├── inference.py
 │   ├── metrics.py
 │   ├── plots.py
+│   ├── prioritization.py          # Priorización operativa de alertas
 │   ├── train.py
 │   └── analyze_*.py               # Scripts de análisis
 │
-├── tests/                         # Pruebas automatizadas
+├── tests/
+│   ├── ...                        # Pruebas automatizadas
+│   └── test_prioritization.py     # Pruebas de priorización
 │
 ├── app.py                         # Aplicación Streamlit
 ├── Dockerfile
@@ -413,7 +509,7 @@ streamlit run app.py
 
 La aplicación estará disponible en `http://localhost:8501`.
 
-Desde la interfaz podés cargar un archivo CSV con flujos de red, obtener las predicciones del modelo binario XGBoost y descargar los resultados.
+Desde la interfaz podés cargar un archivo CSV con flujos de red, obtener las predicciones del modelo binario XGBoost y consultar la información de priorización de las alertas.
 
 El modelo preentrenado se descarga automáticamente durante la primera inferencia. Antes de utilizarlo, la aplicación verifica su integridad mediante SHA-256.
 
@@ -443,7 +539,16 @@ Parámetros principales:
 - `--model`: modelo a utilizar (`heuristic`, `lr` o `xgb`).
 - `--output`: archivo CSV donde se guardarán las predicciones.
 
-En la tarea binaria, el resultado incluye la etiqueta predicha y la probabilidad estimada de ataque. En la tarea multiclase, incluye la categoría predicha y su probabilidad.
+En la tarea binaria, el resultado incluye la etiqueta predicha, la probabilidad estimada de ataque y la información de priorización:
+
+- `prediccion`
+- `prob_ataque`
+- `etiqueta`
+- `prioridad_score`
+- `prioridad`
+- `motivo_prioridad`
+
+En la tarea multiclase, incluye la categoría predicha y su probabilidad.
 
 El archivo `examples/flujos_ejemplo.csv` contiene 20 flujos de muestra para probar la inferencia.
 
@@ -457,9 +562,25 @@ Para ejecutar la suite de pruebas automatizadas:
 python -m pytest -v
 ```
 
-Las pruebas cubren la preparación de datos, la validación de entradas, las métricas y el comportamiento de la validación cruzada.
+Las pruebas cubren la preparación de datos, la validación de entradas, las métricas, el comportamiento de la validación cruzada, la inferencia y la priorización operativa de alertas.
+
+La funcionalidad de priorización incluye pruebas de los límites entre niveles, el tratamiento de flujos normales, la ausencia de indicadores contextuales y los casos de entrada vacía.
+
+En la última ejecución registrada durante el desarrollo de esta versión, se obtuvieron **28 pruebas aprobadas**.
 
 El repositorio también incluye un workflow de GitHub Actions que ejecuta las pruebas automáticamente ante cambios mediante push o pull request.
+
+### 5. Evaluar la priorización
+
+Para ejecutar la evaluación específica de la priorización:
+
+```bash
+python -m src.evaluate_prioritization
+```
+
+El proceso compara el ordenamiento por probabilidad de ataque con el ordenamiento por puntaje de prioridad y guarda los resultados en:
+
+`reports/metrics/prioritization_evaluation.json`
 
 ---
 
@@ -470,7 +591,7 @@ Proyecto desarrollado en equipo para la asignatura Inteligencia Artificial de In
 - **Lautaro Niccolini**
 - **Máximo Agustín Rodeyro**
 
-El desarrollo incluyó el análisis del dataset, la preparación de datos, la implementación y evaluación de modelos, el análisis de errores, las pruebas automatizadas y la aplicación interactiva.
+El desarrollo incluyó el análisis del dataset, la preparación de datos, la implementación y evaluación de modelos, el análisis de errores, las pruebas automatizadas, la aplicación interactiva y la incorporación de una capa de priorización operativa de alertas.
 
 ---
 
