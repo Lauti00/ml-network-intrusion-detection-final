@@ -1,24 +1,25 @@
 # Datos: UNSW-NB15
 
-Los archivos de datos no se suben al repositorio: la consigna pide dejar `data/` fuera del control de versiones y además pesan unos 700 MB. Acá explicamos de dónde los sacamos, cómo descargarlos y cómo comprobar que son exactamente los mismos que usamos nosotros.
+Los archivos de datos no se suben al repositorio. La consigna pide dejar `data/` fuera del control de versiones y, además, el dataset ocupa unos 700 MB. En este documento explicamos de dónde descargarlo, dónde ubicar los archivos y cómo comprobar que sean los mismos que usamos para el proyecto.
 
-## De dónde salen
+## De dónde descargarlo
 
-El dataset es UNSW-NB15, del Australian Centre for Cyber Security de UNSW Canberra.
+El dataset utilizado es UNSW-NB15, publicado por el Australian Centre for Cyber Security de UNSW Canberra.
 
-1. Entrar a la página oficial: https://research.unsw.edu.au/projects/unsw-nb15-dataset
-2. En la parte de "The UNSW-NB15 source files" hay un enlace "HERE" que lleva a un SharePoint de UNSW.
-3. Desde ahí se descarga la carpeta con los CSV (el navegador la baja como un ZIP llamado `OneDrive_1_<fecha>.zip`).
+1. Entrar a la [página oficial de UNSW-NB15](https://research.unsw.edu.au/projects/unsw-nb15-dataset).
+2. Buscar la sección "The UNSW-NB15 source files".
+3. Seguir el enlace "HERE", que lleva a un SharePoint de UNSW.
+4. Descargar el ZIP que contiene los archivos del dataset.
 
-Nosotros lo descargamos el 9 de septiembre de 2026.
+La descarga que utilizamos para el proyecto se realizó el 9 de septiembre de 2026.
 
-No usen la copia que está en Kaggle. Tiene los mismos datos, pero los archivos de train y test tienen los nombres intercambiados, así que usándola tal cual se termina entrenando con el test.
+También existe una copia en [Hugging Face](https://huggingface.co/datasets/Mireu-Lab/UNSW-NB15). Puede servir como alternativa, pero hay que tener cuidado: los archivos de entrenamiento y prueba tienen los nombres intercambiados respecto de la distribución oficial. Por eso, antes de utilizarlos, hay que identificar cuál corresponde a cada partición y comprobar sus hashes MD5. Más abajo dejamos los valores correctos.
 
 ## Dónde ubicar los archivos
 
-Del ZIP solo necesitamos los dos archivos que están en la carpeta `Training and Testing Sets/`. Van en `data/raw/`:
+Dentro del ZIP oficial, los dos archivos que necesitamos están en la carpeta `Training and Testing Sets/`. Hay que copiarlos en `data/raw/` con estos nombres:
 
-```
+```text id="1m8p4z"
 data/
 ├── README.md
 └── raw/
@@ -27,43 +28,61 @@ data/
     └── referencia/        (opcional)
 ```
 
-En `referencia/` dejamos el resto de lo que trae el ZIP (el dataset completo sin dividir, la tabla de ataques, el diccionario de variables `NUSW-NB15_features.csv` y un PDF con la descripción). No lo usamos en el proyecto, pero sirve para consultar. Algunos archivos empiezan con "NUSW" en vez de "UNSW": así vienen en la descarga oficial, no hay que cambiarles el nombre.
+La carpeta `referencia/` es opcional. Ahí se pueden guardar otros archivos de la descarga, como el dataset completo sin dividir, la tabla de ataques, el diccionario de variables `NUSW-NB15_features.csv` y el PDF descriptivo. No los usamos directamente, pero pueden servir para consultar información del dataset.
 
-Los archivos de `data/raw/` no se modifican nunca.
+Algunos archivos vienen con el nombre `NUSW` en lugar de `UNSW`. Es así como aparecen en la descarga original, por lo que no hace falta renombrarlos.
 
-## Cómo comprobar que son los archivos correctos
+Los dos CSV principales deben mantenerse sin modificaciones.
 
-Comparamos el hash MD5 de cada archivo con el que obtuvimos nosotros:
+## Cómo comprobar los archivos
+
+Para asegurarnos de que descargamos los mismos archivos que usamos durante el desarrollo, verificamos su hash MD5:
 
 | Archivo | Registros | MD5 |
-|---|---|---|
+|---|---:|---|
 | `UNSW_NB15_training-set.csv` | 175.341 | `e55caabaa6cd4a8f1c06a227bcfababc` |
 | `UNSW_NB15_testing-set.csv` | 82.332 | `e0beea40262e46168cdb81476dbc27b4` |
 
-Para calcularlo:
+En Git Bash o Linux se puede calcular con:
 
-```bash
-md5sum data/raw/*.csv                          # Git Bash o Linux
-Get-FileHash data/raw/*.csv -Algorithm MD5     # PowerShell
+```bash id="k8u2p3"
+md5sum data/raw/*.csv
 ```
 
-El script `python -m src.data` también hace esta verificación antes de cargar los datos.
+En PowerShell:
 
-## Qué tienen los archivos
+```powershell id="8w7j2c"
+Get-FileHash .\data\raw\UNSW_NB15_training-set.csv -Algorithm MD5
+Get-FileHash .\data\raw\UNSW_NB15_testing-set.csv -Algorithm MD5
+```
 
-Los dos CSV tienen las mismas 45 columnas:
+También se puede ejecutar:
 
-- `id`: número de fila. No lo usamos como variable.
-- 42 variables del flujo de red: 39 numéricas y 3 categóricas (`proto`, `service` y `state`).
-- `label`: 0 si el tráfico es normal y 1 si es un ataque. Es la etiqueta de la tarea binaria.
-- `attack_cat`: la categoría del ataque (Generic, Exploits, Fuzzers, DoS, Reconnaissance, Analysis, Backdoor, Shellcode, Worms) o "Normal". Es la etiqueta de la tarea multiclase.
+```bash id="p3f7k1"
+python -m src.data
+```
 
-En cada tarea sacamos de la entrada la etiqueta que no corresponde, porque si no el modelo tendría la respuesta en los datos.
+El programa comprueba automáticamente los hashes antes de cargar los archivos. Si alguno no coincide, muestra un error y detiene la ejecución.
+
+## Qué contienen los archivos
+
+Los dos CSV tienen 45 columnas:
+
+- `id`: número de fila. No se utiliza como variable predictora.
+- 42 variables que describen el flujo de red: 39 numéricas y 3 categóricas (`proto`, `service` y `state`).
+- `label`: indica si el tráfico es normal (0) o un ataque (1). Se utiliza para la clasificación binaria.
+- `attack_cat`: indica la categoría del tráfico. Puede ser `Normal`, `Generic`, `Exploits`, `Fuzzers`, `DoS`, `Reconnaissance`, `Analysis`, `Backdoor`, `Shellcode` o `Worms`. Se utiliza para la clasificación multiclase.
+
+Para cada tarea se deja afuera la etiqueta que no corresponde. De esta manera, el modelo no recibe como entrada la respuesta que tiene que predecir.
 
 | | Train | Test |
-|---|---|---|
+|---|---:|---:|
 | Registros | 175.341 | 82.332 |
 | Ataques | 119.341 (68 %) | 45.332 (55 %) |
 | Normales | 56.000 (32 %) | 37.000 (45 %) |
 
-El test lo usamos una sola vez, al final, para evaluar los modelos ya terminados. Todo lo demás (comparar modelos, elegir el umbral, etc.) lo hacemos con cross-validation sobre el train.
+## Uso de train y test
+
+Usamos los datos de entrenamiento para desarrollar y comparar los modelos. La validación cruzada nos permite medir su rendimiento y elegir los parámetros y umbrales sin recurrir al conjunto de test.
+
+El test se reserva para la evaluación final, una vez terminadas esas decisiones. Así evitamos ir ajustando los modelos en función de los resultados que obtenemos sobre esos datos.
