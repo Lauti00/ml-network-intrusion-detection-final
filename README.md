@@ -1,14 +1,16 @@
+# Detección de intrusiones en redes con Machine Learning
+
 <div align="center">
 
 # Detección de intrusiones en redes con Machine Learning
 
-### Un detector que clasifica flujos de red como tráfico normal o ataque, y el tipo de ataque, entrenado y evaluado sobre el dataset UNSW-NB15
+### Sistema de detección de intrusiones (NIDS) que clasifica flujos de red como tráfico normal o ataque, y predice la categoría del ataque, utilizando el dataset UNSW-NB15.
 
-[![Python](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.13-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-MVP-orange.svg)]()
+[![Estado](https://img.shields.io/badge/Estado-Proyecto%20acad%C3%A9mico-blue.svg)](https://github.com/Lauti00/ml-network-intrusion-detection-final)
 
-[Demo en vivo](https://agusclap.github.io/ml-network-intrusion-detection/) · [Reportar un bug](../../issues) · [Pedir una funcionalidad](../../issues)
+[Ver resultados](#-resultados) · [Reportar un problema](https://github.com/Lauti00/ml-network-intrusion-detection-final/issues) · [Solicitar una mejora](https://github.com/Lauti00/ml-network-intrusion-detection-final/issues)
 
 </div>
 
@@ -18,15 +20,13 @@
 
 - [Demo](#-demo)
 - [Sobre el proyecto](#-sobre-el-proyecto)
-  - [Contexto académico](#contexto-académico)
-  - [Construido con](#construido-con)
 - [El dataset](#-el-dataset)
 - [Metodología](#-metodología)
 - [Resultados](#-resultados)
+- [Análisis de falsos positivos](#análisis-de-falsos-positivos)
 - [Estructura del proyecto](#-estructura-del-proyecto)
 - [Instalación](#-instalación)
 - [Uso](#-uso)
-- [Roadmap](#-roadmap)
 - [Autores](#-autores)
 - [Licencia](#-licencia)
 - [Agradecimientos y referencias](#-agradecimientos-y-referencias)
@@ -35,344 +35,451 @@
 
 ## 🎬 Demo
 
-El MVP es un script de consola: recibe un CSV con flujos de red, les aplica el mismo preprocesamiento del entrenamiento y devuelve, para cada flujo, la probabilidad de que sea un ataque y la etiqueta final. Esta es la salida real del script con los 20 flujos de ejemplo del repositorio:
+El proyecto incluye una aplicación interactiva desarrollada con Streamlit que permite probar el modelo de detección de intrusiones sin necesidad de ejecutar manualmente los scripts de entrenamiento o inferencia.
 
-![Salida real de inference.py clasificando 20 flujos](docs/img/demo_inferencia.png)
+La aplicación permite:
 
-**🔗 Demo en vivo:** https://agusclap.github.io/ml-network-intrusion-detection/ (página con el resumen del proyecto y los resultados).
+- Cargar un archivo CSV con flujos de red.
+- Clasificar cada flujo como normal o ataque.
+- Consultar la probabilidad estimada de ataque.
+- Descargar las predicciones en un nuevo archivo CSV.
+
+La siguiente imagen muestra una ejecución real del módulo de inferencia con los 20 flujos de ejemplo del repositorio:
+
+![Salida de inferencia del modelo con 20 flujos de ejemplo](docs/img/demo_inferencia.png)
+
+### Ejecutar con Docker
+
+El proyecto incluye un Dockerfile para construir y ejecutar la aplicación en un entorno aislado:
+
+```bash
+docker build -t nids-unsw-nb15 .
+docker run --rm -p 8501:8501 nids-unsw-nb15
+```
+
+Una vez iniciado el contenedor, la aplicación queda disponible en:
+
+http://localhost:8501
+
+El modelo se descarga automáticamente durante la primera inferencia y se verifica mediante SHA-256 antes de utilizarlo.
 
 ---
 
 ## 📖 Sobre el proyecto
 
-Un sistema de detección de intrusiones en red (NIDS) mira el tráfico y avisa cuando algo parece un ataque. Los IDS tradicionales funcionan con firmas: reglas escritas a mano para ataques que ya se conocen, que no detectan bien las variantes nuevas. Nuestra propuesta es entrenar un modelo que aprenda cómo se comporta el tráfico malicioso a partir de ejemplos etiquetados, para que funcione como una capa más de detección.
+Un sistema de detección de intrusiones en red (NIDS) analiza el tráfico para identificar posibles actividades maliciosas. Este proyecto utiliza técnicas de Machine Learning para aprender patrones a partir de flujos de red etiquetados y detectar comportamientos asociados a ataques.
 
-El sistema recibe los datos de un **flujo de red** (una conexión entre dos equipos resumida en números: protocolo, servicio, duración, bytes y paquetes de cada lado, TTL, etc.) y resuelve dos tareas: la **binaria** (principal), que decide si el flujo es normal o un ataque, y la **multiclase** (secundaria), que predice si es Normal o una de las 9 categorías de ataque del dataset.
+El sistema trabaja con dos tareas:
 
-Comparamos dos baselines sin IA (una regla simple y "siempre la clase más frecuente") y una regresión logística contra **XGBoost**. Validamos con cross-validation sobre el train, agrupando las filas repetidas, y evaluamos cada modelo **una sola vez** sobre el test oficial.
+- **Clasificación binaria (principal):** determina si un flujo corresponde a tráfico normal o a un ataque.
+- **Clasificación multiclase (secundaria):** intenta identificar la categoría del flujo entre Normal y las nueve categorías de ataque presentes en UNSW-NB15.
 
-**Resultado principal:** XGBoost detecta el **98,3 % de los ataques del test** con un F1 de 0,898, contra 0,733 de la regla sin IA. No cumple uno de los cuatro criterios que fijamos de antemano: su tasa de falsos positivos sube de 8 % en la validación a 25 % en el test, por un sesgo del dataset en la variable TTL que analizamos en [Resultados](#-resultados).
+Se compararon dos modelos de referencia (una heurística y un clasificador de clase mayoritaria), una regresión logística y XGBoost. La evaluación utiliza validación cruzada agrupada por registros duplicados y reserva el conjunto de test oficial para la evaluación final.
 
-La propuesta completa (problema, PEAS, métricas de éxito, baselines y alcance) está en el [Project Charter](PROJECT_CHARTER_CORREGIDO.md), también publicado como Issue #1. El plan de trabajo está en [PLAN_IMPLEMENTACION.md](PLAN_IMPLEMENTACION.md), el análisis detallado de los datos en [AUDITORIA_VIABILIDAD.md](AUDITORIA_VIABILIDAD.md) y un resumen de estudio del proyecto en [RESUMEN_PROYECTO.md](RESUMEN_PROYECTO.md).
+### Resultado principal
+
+En el conjunto de test, XGBoost obtuvo:
+
+- **Recall:** 98,26 %.
+- **F1-score:** 0,898.
+- **Tasa de falsos positivos (FPR):** 25,09 %.
+
+El modelo detecta la mayoría de los ataques, pero todavía genera demasiadas falsas alarmas. No alcanza el criterio establecido para la FPR, que era no superar el 16,74 % de la heurística de referencia.
+
+Esta limitación fue estudiada mediante experimentos de eliminación de variables y análisis de falsos positivos con SHAP. Los resultados y sus limitaciones se documentan en la sección de análisis.
+
+La documentación de planificación y desarrollo también está disponible:
+
+- [Project Charter](docs/project/PROJECT_CHARTER_CORREGIDO.md).
+- [Plan de implementación](docs/project/PLAN_IMPLEMENTACION.md).
+- [Auditoría de viabilidad](docs/project/AUDITORIA_VIABILIDAD.md).
+- [Resumen del proyecto](docs/project/RESUMEN_PROYECTO.md).
 
 ### Contexto académico
 
-- **Asignatura:** Inteligencia Artificial (Ingeniería en Informática)
-- **Institución:** Universidad de la Defensa Nacional, Centro Regional Universitario Córdoba (CRUC IUA)
-- **Cohorte / año:** 2026
-- **Docente:** Ing. Hernando Alexis González
-- **Modalidad:** grupal
+- **Asignatura:** Inteligencia Artificial (Ingeniería en Informática).
+- **Institución:** Universidad de la Defensa Nacional, Centro Regional Universitario Córdoba (CRUC IUA).
+- **Año:** 2026.
+- **Docente:** Ing. Hernando Alexis González.
+- **Modalidad:** grupal.
 
 ### Construido con
 
-- [Python 3.13](https://www.python.org/)
-- [pandas](https://pandas.pydata.org/) / [NumPy](https://numpy.org/)
-- [scikit-learn](https://scikit-learn.org/) — preprocesamiento, regresión logística, cross-validation y métricas
-- [XGBoost](https://xgboost.readthedocs.io/) — modelo principal
-- [matplotlib](https://matplotlib.org/) — matrices de confusión y curvas ROC
-- [Jupyter](https://jupyter.org/) — análisis exploratorio y análisis de errores
-- [uv](https://docs.astral.sh/uv/) — gestión de dependencias y entorno
+- [Python 3.13](https://www.python.org/).
+- [pandas](https://pandas.pydata.org/) y [NumPy](https://numpy.org/) — manipulación de datos.
+- [scikit-learn](https://scikit-learn.org/) — preprocesamiento, regresión logística, validación cruzada y métricas.
+- [XGBoost](https://xgboost.readthedocs.io/) — modelo principal.
+- [SHAP](https://shap.readthedocs.io/) — interpretación y análisis de errores.
+- [Streamlit](https://streamlit.io/) — aplicación interactiva.
+- [Plotly](https://plotly.com/python/) y [matplotlib](https://matplotlib.org/) — visualización de resultados.
+- [Docker](https://www.docker.com/) — ejecución en contenedor.
+- [pytest](https://docs.pytest.org/) — pruebas automatizadas.
 
 ---
 
 ## 📊 El dataset
 
+El proyecto utiliza [UNSW-NB15](https://research.unsw.edu.au/projects/unsw-nb15-dataset), un conjunto de datos desarrollado por el Australian Centre for Cyber Security de UNSW Canberra.
+
 | Campo | Detalle |
 |---|---|
-| Fuente | [UNSW-NB15](https://research.unsw.edu.au/projects/unsw-nb15-dataset), Australian Centre for Cyber Security, UNSW Canberra (Moustafa y Slay, 2015) |
-| Registros | 175.341 en `UNSW_NB15_training-set.csv` y 82.332 en `UNSW_NB15_testing-set.csv` (la división oficial de los autores); 31 MB y 15 MB |
-| Variables | 45 columnas: 42 de entrada (39 numéricas y 3 categóricas: `proto`, `service`, `state`), `id` y las dos etiquetas |
-| Variable objetivo | `label` en la tarea binaria (0 = normal, 1 = ataque) y `attack_cat` en la multiclase (Normal o Analysis, Backdoor, DoS, Exploits, Fuzzers, Generic, Reconnaissance, Shellcode, Worms) |
-| Período / cobertura | Tráfico generado en 2015 en el laboratorio Cyber Range de UNSW Canberra, mezclando actividad normal real con ataques sintéticos |
-| Licencia del dataset | Uso libre con fines académicos y de investigación, citando los trabajos de los autores; el uso comercial requiere su acuerdo |
+| Registros de entrenamiento | 175.341 |
+| Registros de test | 82.332 |
+| Variables de entrada | 42: 39 numéricas y 3 categóricas |
+| Variables categóricas | `proto`, `service`, `state` |
+| Columnas adicionales | `id`, `label`, `attack_cat` |
+| Tarea binaria | `label`: 0 = normal, 1 = ataque |
+| Tarea multiclase | `attack_cat`: Normal y nueve categorías de ataque |
 
-Los datos **no están en el repositorio** por su tamaño. En [data/README.md](data/README.md) explicamos cómo descargarlos de la fuente oficial y cómo comprobar con su hash MD5 que son exactamente los archivos que usamos. Ojo con la copia que hay en Kaggle: tiene los nombres de train y test intercambiados.
+Las categorías de ataque son: Analysis, Backdoor, DoS, Exploits, Fuzzers, Generic, Reconnaissance, Shellcode y Worms.
 
-Elegimos este dataset porque es público, conocido y viene con una división oficial en train y test, así que los resultados se pueden comparar. Además permite armar un baseline sin IA con sentido y tiene problemas reales para analizar: clases que se superponen, un sesgo en el TTL y diferencias entre train y test.
+### Descarga y preparación
+
+Los archivos originales no están incluidos en el repositorio debido a su tamaño. Para descargarlos y preparar el entorno, seguí las instrucciones de [`data/README.md`](data/README.md).
+
+Ese documento incluye:
+
+- Fuente oficial y alternativa de descarga.
+- Nombres esperados de los archivos.
+- Checksums MD5 para verificar su integridad.
+- Instrucciones para ubicarlos en `data/raw/`.
+
+**Importante:** algunas copias disponibles en otras plataformas tienen intercambiados los nombres de los archivos de entrenamiento y test. Por eso, verificamos su contenido mediante MD5 y no solamente por el nombre.
+
+Se utiliza la división oficial del dataset: el conjunto de entrenamiento se reserva para el desarrollo y la validación cruzada, mientras que el conjunto de test se utiliza para la evaluación final.
 
 ---
 
 ## 🔬 Metodología
 
-```mermaid
-flowchart LR
-    A[CSV oficiales<br/>verificados con MD5] --> B[Separar X / y<br/>sin id ni la etiqueta<br/>de la otra tarea]
-    B --> C[Pipeline<br/>one-hot + escalado<br/>ajustado solo con train]
-    C --> D[Regla sin IA ·<br/>regresión logística ·<br/>XGBoost]
-    D --> E[CV agrupada de 5 folds<br/>y umbral out-of-fold]
-    E --> F[Modelo final con<br/>todo el train]
-    F --> G[Test evaluado<br/>una sola vez]
-    F --> H[inference.py<br/>clasifica un CSV]
-```
+El desarrollo se organizó en distintas etapas para comparar modelos de manera consistente y evitar fugas de información durante la evaluación.
 
-### Análisis exploratorio
+### 1. Preparación de los datos
 
-El análisis está en [notebooks/01_eda_minimo.ipynb](notebooks/01_eda_minimo.ipynb). Lo que encontramos y qué decidimos a partir de eso:
+- Se separaron las variables predictoras de las etiquetas.
+- Se excluyeron identificadores y columnas que no deben utilizarse como entrada.
+- Las variables categóricas (`proto`, `service` y `state`) se codificaron mediante One-Hot Encoding.
+- Se aplicó el preprocesamiento correspondiente a cada modelo mediante pipelines de scikit-learn.
 
-- **No hay valores faltantes.** Algunos valores de `state` aparecen solo en el test, así que el encoding tiene que soportar categorías nuevas.
-- **Desbalance.** 68 % de ataques en el train y 55 % en el test. Entre categorías es mucho más fuerte: Generic tiene 40.000 filas y Worms 130. Lo manejamos con pesos por clase y métricas que no se engañan con el desbalance.
-- **Filas repetidas.** El 38 % de las filas del train está repetida. No las eliminamos, porque son flujos reales que se repiten (por ejemplo, durante un escaneo), pero las tenemos en cuenta al validar.
-- **Filas idénticas con distinta etiqueta.** Cerca del 17 % de las filas del train tiene los mismos valores en las 42 variables que otra fila de otra categoría, sobre todo entre Analysis, Backdoor, DoS y Exploits. Ningún modelo puede separarlas: el Macro-F1 máximo posible en el train ronda 0,81.
-- **Sesgo del TTL.** `sttl`, `dttl` y `ct_state_ttl` separan casi solas el tráfico normal de los ataques, por cómo se generó el tráfico en el laboratorio. No es data leakage (el TTL existe en una red real), pero sí un sesgo del dataset. Las dejamos y lo anotamos como riesgo.
-- **Outliers.** Varias variables tienen valores muy extremos (por ejemplo, `sbytes` llega a casi 13 MB con una mediana de 430 bytes). No los eliminamos: en tráfico de red son legítimos y muchas veces son la señal del ataque.
-- **Train y test.** Alrededor del 5 % de las filas del test también están en el train. Evaluamos sobre el test completo porque es el benchmark oficial.
+### 2. Modelos comparados
 
-### Preprocesamiento
+Se implementaron cuatro alternativas:
 
-- En cada tarea se sacan de la entrada `id` y la etiqueta de la otra tarea, porque `attack_cat` revela `label` y al revés. `get_X_y` lo verifica.
-- **One-hot encoding** de las 3 categóricas. Las categorías con menos de 50 filas se agrupan en una sola columna, y quedan 188 columnas. Una categoría nueva queda con todas sus columnas en 0 y no rompe nada.
-- **Estandarización** de las numéricas, solo para la regresión logística, porque es un modelo lineal y le afecta la escala. XGBoost usa árboles y no lo necesita.
-- Todo va dentro de un `Pipeline` de scikit-learn que se ajusta **solo con los datos de entrenamiento** de cada fold y después se aplica a validación y test. La carpeta `data/processed/` queda vacía a propósito: no guardamos datos transformados, porque el preprocesamiento viaja con el modelo.
-- **Desbalance:** pesos por clase (`class_weight` en la regresión logística y `sample_weight` en XGBoost), calculados con el fold de entrenamiento. No generamos datos sintéticos y el test nunca se balancea.
-- **Etiqueta multiclase:** `attack_cat` se codifica con un `LabelEncoder` ajustado con el train y guardado junto con el modelo.
+| Modelo | Descripción |
+|---|---|
+| Heurística | Regla basada en la cantidad de paquetes enviados (`dpkts`). |
+| Majority Class | Predice siempre la clase más frecuente. |
+| Logistic Regression | Modelo lineal utilizado como baseline de Machine Learning. |
+| XGBoost | Modelo basado en gradient boosting, utilizado como alternativa principal. |
 
-### Modelo(s)
+Las tablas de resultados presentan los tres modelos para los que se reportan las métricas comparativas: heurística, regresión logística y XGBoost.
 
-| Modelo | Rol | Por qué |
-|---|---|---|
-| Regla `dpkts == 0` | Baseline sin IA (binaria) | Si el destino no respondió ningún paquete, es ataque. Es típico de escaneos y algunos DoS, y muestra cuánto se puede lograr sin aprender nada. |
-| Clase mayoritaria | Baseline sin IA (multiclase) | Es el piso mínimo para la multiclase. |
-| Regresión logística (L2, `C = 1`, pesos por clase) | Baseline de ML | Es un modelo lineal simple e interpretable: si XGBoost no le gana, la complejidad extra no se justifica. |
-| **XGBoost** (400 árboles, profundidad 6, tasa 0,1) | Modelo principal | Funciona muy bien con datos tabulares y variables heterogéneas, combina condiciones sobre varias variables y no necesita escalado. |
+### 3. Validación cruzada
 
-Los hiperparámetros se fijaron antes de entrenar, sin búsqueda, y la semilla es 42 en todo el proyecto.
+Se utilizó `StratifiedGroupKFold` con cinco particiones para mantener la proporción de clases y evitar que registros duplicados quedaran distribuidos entre entrenamiento y validación.
 
-### Validación
+Los experimentos y la selección de umbrales se realizaron utilizando exclusivamente el conjunto de entrenamiento.
 
-- **Cross-validation de 5 folds** sobre el train con `StratifiedGroupKFold`: las filas con los mismos valores en las 42 variables forman un grupo y cada grupo cae entero en un fold. Así ninguna fila repetida queda en entrenamiento y en validación a la vez. Cada fold mantiene la proporción de clases del train. Lo cambiamos por recomendación de la cátedra: con un `StratifiedKFold` común, las métricas salían infladas por memorización.
-- **Umbral de decisión (binaria):** con las predicciones out-of-fold elegimos el umbral con mejor F1 entre los que detectan al menos el 90 % de los ataques. Se guarda con el modelo y nunca se recalcula con el test.
-- **Test:** el modelo final se entrena con todo el train y se evalúa **una sola vez** en el test oficial. `evaluate.py` se niega a correr si ese modelo ya fue evaluado.
-- **Métricas:** priorizamos el recall porque en un NIDS el error más grave es un ataque no detectado, pero controlamos la tasa de falsos positivos, porque un detector que da alarma por todo no sirve. No usamos accuracy como métrica principal porque con clases desbalanceadas engaña. En la multiclase usamos Macro-F1, que pesa igual a todas las clases.
+### 4. Selección del umbral
+
+Para la clasificación binaria, el umbral de decisión se seleccionó a partir de predicciones *Out-of-Fold* (OOF).
+
+De esta manera, las predicciones utilizadas para analizar el umbral corresponden a registros que no participaron en el entrenamiento del modelo que los predijo.
+
+### 5. Evaluación final
+
+Una vez definidos los modelos y sus umbrales, se realizó la evaluación sobre el conjunto de test oficial.
+
+Los resultados de test se utilizaron para medir la capacidad de generalización y no para ajustar nuevamente los modelos.
+
+El proyecto incorpora una comprobación operativa que evita repetir accidentalmente una evaluación si ya existe el archivo de métricas correspondiente. No constituye una protección técnica absoluta: eliminar ese archivo permite ejecutar nuevamente la evaluación.
+
+### 6. Análisis de errores
+
+Además de las métricas generales, se analizaron los falsos positivos y las limitaciones de la clasificación multiclase.
+
+Se realizaron experimentos de eliminación de variables relacionadas con TTL y se utilizó SHAP para estudiar qué características influyen en las predicciones del modelo.
 
 ---
 
-## 📈 Resultados
+## 📊 Resultados
 
-Resultados de la tarea binaria en el **test**, con cada modelo evaluado una sola vez:
+Los modelos se evaluaron en dos tareas: clasificación binaria y clasificación multiclase. Se presentan por separado los resultados de validación cruzada sobre entrenamiento y los obtenidos en el conjunto de test oficial.
 
-| Métrica | Baseline: regla sin IA | Regresión logística | Modelo final: XGBoost |
-|---|---|---|---|
-| Recall (ataques detectados) | 0,658 | 0,964 | **0,983** |
-| Tasa de falsos positivos | **0,167** | 0,372 | 0,251 |
-| Precisión | 0,828 | 0,761 | **0,828** |
-| F1 | 0,733 | 0,850 | **0,898** |
-| ROC-AUC | 0,745 | 0,956 | **0,984** |
-| Macro-F1 (multiclase) | 0,062 (clase mayoritaria) | 0,352 | **0,524** |
+### Clasificación binaria
 
-![Matriz de confusión de XGBoost en el test](docs/img/binary_xgb_test_cm.png)
+La tarea principal consiste en distinguir entre tráfico normal y tráfico de ataque.
 
-### Cross-validation sobre el train
+**Resultados sobre el conjunto de test**
 
-Media ± desviación estándar de los 5 folds.
+| Modelo | Recall | FPR | F1-score |
+|---|---:|---:|---:|
+| Heurística | 65,77 % | 16,74 % | 0,7331 |
+| Regresión logística | 96,44 % | 37,19 % | 0,8504 |
+| XGBoost | **98,26 %** | **25,09 %** | **0,8984** |
 
-**Tarea binaria, umbral 0,5:**
+XGBoost obtuvo el mejor recall y F1-score. Detectó el 98,26 % de los ataques presentes en el test, aunque clasificó incorrectamente como ataques a una proporción importante del tráfico normal.
 
-| Modelo | F1 | Recall | Precisión | Tasa de falsos positivos | ROC-AUC |
-|---|---|---|---|---|---|
-| Regla sin IA (`dpkts == 0`) | 0,762 ± 0,003 | 0,650 ± 0,004 | 0,921 ± 0,001 | 0,119 ± 0,002 | 0,766 |
-| Regresión logística | 0,950 ± 0,001 | 0,952 ± 0,001 | 0,949 ± 0,001 | 0,109 ± 0,002 | 0,984 |
-| XGBoost | **0,965 ± 0,001** | **0,955 ± 0,002** | **0,976 ± 0,001** | **0,050 ± 0,002** | **0,993** |
+**Validación cruzada sobre entrenamiento**
 
-**Tarea binaria, umbral elegido con las predicciones out-of-fold:**
+Los siguientes valores corresponden al promedio de las cinco particiones:
 
-| Modelo | Umbral | Recall | Tasa de falsos positivos | F1 |
-|---|---|---|---|---|
-| Regresión logística | 0,367 | 0,982 | 0,162 | 0,954 |
-| XGBoost | 0,358 | 0,974 | 0,080 | 0,968 |
+| Modelo | F1-score | Recall | Precision | FPR |
+|---|---:|---:|---:|---:|
+| Heurística | 0,7624 | 0,6505 | 0,9210 | 11,89 % |
+| Regresión logística | 0,9504 | 0,9517 | 0,9491 | 10,88 % |
+| XGBoost | **0,9651** | **0,9547** | **0,9758** | **5,04 %** |
 
-**Tarea multiclase:**
+La diferencia entre la FPR de validación y la de test evidencia dificultades de generalización. XGBoost pasó de un promedio de 5,04 % de falsos positivos en validación cruzada a 25,09 % en el conjunto de test.
 
-| Modelo | Macro-F1 | Weighted-F1 | Exactitud balanceada |
-|---|---|---|---|
-| Clase mayoritaria | 0,048 ± 0,000 | 0,155 | 0,100 |
-| Regresión logística | 0,412 ± 0,005 | 0,716 | 0,585 |
-| XGBoost | **0,620 ± 0,008** | **0,803** | **0,700** |
+### Clasificación multiclase
 
-F1 por clase de XGBoost: Generic 0,990 · Normal 0,912 · Reconnaissance 0,827 · Fuzzers 0,750 · Shellcode 0,702 · Worms 0,680 · Exploits 0,652 · DoS 0,379 · Analysis 0,184 · Backdoor 0,121.
+La tarea secundaria busca identificar la categoría de ataque, además de distinguir el tráfico normal.
 
-- Los dos modelos de ML superan ampliamente a la regla sin IA, que solo detecta el 65 % de los ataques.
-- XGBoost detecta casi los mismos ataques que la regresión logística con menos de la mitad de falsos positivos: la logística separa las clases con una frontera lineal, y los árboles combinan condiciones sobre varias variables.
-- En la multiclase, XGBoost supera a los baselines por mucho más que la variación entre folds y reconoce bien clases muy chicas como Worms y Shellcode. Analysis, Backdoor y DoS quedan bajas en todos los modelos por las filas idénticas con otras categorías.
-- **Al agrupar las filas repetidas**, XGBoost binario bajó un poco (F1 de 0,967 a 0,965, falsos positivos de 4,6 % a 5,0 %): esa diferencia venía de filas de validación que el modelo ya había visto. En la multiclase, Analysis, DoS y Backdoor mejoraron (de 0,12 a 0,18, de 0,32 a 0,38 y de 0,07 a 0,12).
+**Resultados sobre el conjunto de test**
 
-### Evaluación final sobre el test
+| Modelo | Macro-F1 | Weighted-F1 | Balanced Accuracy |
+|---|---:|---:|---:|
+| Heurística | 0,0620 | 0,2787 | 0,1000 |
+| Regresión logística | 0,3521 | 0,6849 | 0,5484 |
+| XGBoost | **0,5242** | **0,7413** | **0,6439** |
 
-**Tarea multiclase:**
+**Validación cruzada sobre entrenamiento**
 
-| Modelo | Macro-F1 | Weighted-F1 | Exactitud balanceada |
-|---|---|---|---|
-| Clase mayoritaria | 0,062 | 0,279 | 0,100 |
-| Regresión logística | 0,352 | 0,685 | 0,548 |
-| XGBoost | **0,524** | **0,741** | **0,644** |
+| Modelo | Macro-F1 | Weighted-F1 | Balanced Accuracy |
+|---|---:|---:|---:|
+| Heurística | 0,0484 | 0,1546 | 0,1000 |
+| Regresión logística | 0,4115 | 0,7165 | 0,5854 |
+| XGBoost | **0,6198** | **0,8035** | **0,6997** |
 
-F1 por clase de XGBoost: Generic 0,984 · Reconnaissance 0,856 · Normal 0,759 · Worms 0,756 · Exploits 0,698 · Shellcode 0,396 · Fuzzers 0,375 · DoS 0,260 · Backdoor 0,105 · Analysis 0,053.
+XGBoost también obtuvo los mejores resultados generales en esta tarea. Sin embargo, el Macro-F1 de test muestra que el rendimiento no es uniforme entre categorías.
 
-**Criterios de éxito fijados en el Charter antes de entrenar:**
+**F1-score por categoría — XGBoost**
 
-| Criterio | Resultado en el test | ¿Se cumple? |
-|---|---|---|
-| Binaria: recall de al menos 0,90 | 0,983 | Sí |
-| Binaria: tasa de falsos positivos no mayor que la de la regla sin IA (0,167) | 0,251 | **No** |
-| Binaria: mejor F1 que los dos baselines | 0,898 contra 0,733 y 0,850 | Sí |
-| Multiclase: mantener la ventaja en Macro-F1 sobre los dos baselines | 0,524 contra 0,062 y 0,352 | Sí |
+| Categoría | F1-score |
+|---|---:|
+| Analysis | 0,0532 |
+| Backdoor | 0,1045 |
+| DoS | 0,2604 |
+| Exploits | 0,6978 |
+| Fuzzers | 0,3747 |
+| Generic | 0,9844 |
+| Normal | 0,7587 |
+| Reconnaissance | 0,8564 |
+| Shellcode | 0,3965 |
+| Worms | 0,7556 |
 
-Las matrices de confusión y curvas ROC de todos los modelos, en la cross-validation y en el test, están en [reports/figures/](reports/figures/), y las métricas completas en JSON en [reports/metrics/](reports/metrics/).
+Las categorías Analysis, Backdoor y DoS presentan dificultades importantes de clasificación. Esto limita la utilidad del modelo cuando se necesita identificar con precisión todos los tipos de ataque.
 
-### Análisis crítico: por qué aumentan los falsos positivos en el test
+### Análisis de falsos positivos
 
-XGBoost es el mejor modelo en las dos tareas, pero **no cumple el criterio de falsos positivos**: en la cross-validation tenía 8,0 % y en el test sube a 25,1 %. Casi todas las falsas alarmas vienen de una sola variable, `sttl` (el TTL de los paquetes del origen). Proporción de flujos con cada valor:
+El criterio establecido para la tarea binaria era que la tasa de falsos positivos no superara el 16,74 % obtenido por la heurística.
 
-| `sttl` | Normales en train | Ataques en train | Normales en test |
-|---|---|---|---|
-| 31 | 70,5 % | 0 % | 45,1 % |
-| 254 | 20,1 % | 86,7 % | 40,7 % |
+XGBoost alcanzó un FPR de 25,09 % en el test, por lo que **este criterio no se cumplió**.
 
-- En el train, `sttl = 254` aparece en el 87 % de los ataques y solo en el 20 % del tráfico normal, así que el modelo lo aprendió como señal de ataque. Es el sesgo del TTL que ya habíamos marcado como riesgo.
-- En el test, el tráfico normal con `sttl = 254` se duplica. De los 9.283 falsos positivos de XGBoost, 8.099 (el 87 %) tienen ese valor. Los flujos normales con `sttl = 31` no generan ninguna falsa alarma.
-- No es algo solo de nuestro modelo: la regla sin IA también empeora (de 0,119 a 0,167). El tráfico normal del test es distinto al del train.
-- El modelo multiclase clasifica como Fuzzers 7.402 de esas falsas alarmas; por eso en el test baja el F1 de Normal y la precisión de Fuzzers es de 0,26.
-- El ROC-AUC sigue en 0,984: el modelo ordena bien los flujos. Lo que falla es el umbral elegido con el train, porque cambió la distribución del tráfico normal.
+Para investigar el problema se realizaron experimentos eliminando individualmente y en conjunto las variables `sttl`, `dttl` y `ct_state_ttl`. Las alternativas probadas no consiguieron una mejora consistente que resolviera el problema.
 
-**No cambiamos el umbral ni el modelo después de ver el test**, porque el resultado dejaría de ser una evaluación independiente. Lo reportamos como está. El análisis completo está en [notebooks/02_analisis_test.ipynb](notebooks/02_analisis_test.ipynb). Para usar el modelo en otra red habría que volver a elegir el umbral con tráfico de esa red o entrenar sin las variables de TTL (ver [Roadmap](#-roadmap)).
+También se analizaron grupos de falsos positivos mediante SHAP. El análisis permitió identificar patrones asociados a determinados valores de TTL, protocolos, estados y servicios. Estas explicaciones describen la influencia de las variables en las predicciones, pero no demuestran causalidad.
 
-### Reproducibilidad
+El análisis detallado se encuentra en [`docs/ANALISIS_FALSOS_POSITIVOS.md`](docs/ANALISIS_FALSOS_POSITIVOS.md).
 
-- Los datos se verifican con su MD5 antes de usarlos, la semilla es 42 en todo el proyecto y las versiones de las librerías están fijas en `pyproject.toml` y `requirements.txt`.
-- En la misma máquina, volver a correr todo da exactamente los mismos números. Lo comprobamos clonando el repositorio en un entorno nuevo y repitiendo el entrenamiento y la evaluación: los JSON de métricas salen idénticos.
-- En otra máquina (Linux con 8 núcleos, contra Windows con 20) los datos, los grupos y los folds salen idénticos, pero los modelos cambian en el tercer decimal por diferencias de redondeo del procesador. Eso mueve un poco el umbral (0,346 en vez de 0,358 en XGBoost) sin cambiar las conclusiones: en esa máquina XGBoost dio en la cross-validation un recall de 0,976 y una tasa de falsos positivos de 0,084.
+### Interpretación general
+
+Los resultados muestran que XGBoost es el modelo con mejor rendimiento global en ambas tareas. No obstante, también dejan en evidencia dos limitaciones:
+
+- En clasificación binaria, la tasa de falsos positivos aumenta considerablemente al pasar de validación a test.
+- En clasificación multiclase, algunas categorías tienen un rendimiento muy inferior al de otras.
+
+Por lo tanto, el modelo constituye una solución funcional y evaluada, pero todavía requiere mejoras antes de considerarse adecuado para un entorno de producción.
 
 ---
 
-## 📂 Estructura del proyecto
+## 📁 Estructura del proyecto
 
 ```text
-.
-├── README.md
-├── pyproject.toml              # dependencias con versiones exactas
-├── requirements.txt            # todas las dependencias, incluidas las transitivas, fijadas
-├── LICENSE
-├── AGENTS.md                   # instrucciones de la plantilla de la cátedra
-├── PROJECT_CHARTER_CORREGIDO.md, PLAN_IMPLEMENTACION.md,
-│   AUDITORIA_VIABILIDAD.md, RESUMEN_PROYECTO.md   # documentación del proyecto
-├── src/
-│   ├── config.py               # semilla, rutas, hashes MD5, columnas e hiperparámetros
-│   ├── data.py                 # verificación y carga de los datos; X / y sin la etiqueta de la otra tarea
-│   ├── features.py             # preprocesamiento (one-hot y escalado)
-│   ├── baselines.py            # regla sin IA y clase mayoritaria
-│   ├── metrics.py              # métricas y elección del umbral
-│   ├── train.py                # cross-validation, umbral y entrenamiento del modelo final
-│   ├── evaluate.py             # evaluación única de los modelos guardados sobre el test
-│   ├── plots.py                # matrices de confusión y curvas ROC
-│   └── inference.py            # el MVP: clasifica un CSV de flujos con un modelo guardado
-├── notebooks/
-│   ├── 01_eda_minimo.ipynb     # análisis exploratorio
-│   └── 02_analisis_test.ipynb  # análisis de los errores en el test
+ml-network-intrusion-detection-final/
+│
+├── .github/
+│   └── workflows/
+│       └── tests.yml              # Integración continua
+│
 ├── data/
-│   ├── README.md               # cómo descargar y verificar los datos
-│   ├── raw/                    # los dos CSV oficiales (no se suben)
-│   └── processed/              # vacía: el preprocesamiento va dentro del Pipeline del modelo
-├── models/                     # modelos entrenados (no se suben, se generan con train.py)
+│   ├── raw/                       # Dataset original (no versionado)
+│   └── README.md                  # Descarga y verificación de datos
+│
+├── docs/
+│   ├── project/                   # Documentación de planificación
+│   ├── assets/                    # Estilos y recursos de la página
+│   ├── img/                       # Imágenes y capturas
+│   ├── ANALISIS_AMBIGUEDAD_ETIQUETAS.md
+│   ├── ANALISIS_FALSOS_POSITIVOS.md
+│   └── index.html                 # Página informativa
+│
+├── examples/
+│   └── flujos_ejemplo.csv         # Flujos para probar la inferencia
+│
+├── models/                        # Modelos entrenados (no versionados)
+│
+├── notebooks/                     # Análisis exploratorio
+│
 ├── reports/
-│   ├── metrics/                # métricas en JSON (*_cv.json y *_test.json)
-│   └── figures/                # matrices de confusión y curvas ROC
-├── examples/                   # CSV de ejemplo para probar inference.py
-├── tests/                      # vacía: no hay tests automáticos (ver Roadmap)
-└── docs/                       # demo estática (GitHub Pages) e imágenes del README
-    ├── index.html
-    ├── img/
-    └── assets/
+│   └── metrics/                   # Métricas en formato JSON
+│
+├── src/
+│   ├── baselines.py
+│   ├── config.py
+│   ├── data.py
+│   ├── evaluate.py
+│   ├── features.py
+│   ├── inference.py
+│   ├── metrics.py
+│   ├── plots.py
+│   ├── train.py
+│   └── analyze_*.py               # Scripts de análisis
+│
+├── tests/                         # Pruebas automatizadas
+│
+├── app.py                         # Aplicación Streamlit
+├── Dockerfile
+├── .dockerignore
+├── pyproject.toml
+├── requirements.txt
+├── LICENSE
+└── README.md
 ```
+
+Los datos originales y los modelos entrenados no se incluyen en el repositorio. Las métricas y resultados de evaluación sí se conservan en `reports/metrics/`.
 
 ---
 
 ## ⚙️ Instalación
 
-### Prerrequisitos
+### Requisitos
 
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) (o Python 3.12 o superior con `pip`)
-- Git
+- Python 3.12 o superior.
+- Git.
+- Docker (opcional, para ejecutar la aplicación en un contenedor).
 
-### Pasos
+### 1. Clonar el repositorio
 
 ```bash
-# 1. Cloná el repositorio
-git clone https://github.com/agusclap/ml-network-intrusion-detection.git
-cd ml-network-intrusion-detection
+git clone https://github.com/Lauti00/ml-network-intrusion-detection-final.git
+cd ml-network-intrusion-detection-final
+```
 
-# 2. Creá el entorno virtual (probado con Python 3.13)
-uv venv --python 3.13
+### 2. Crear un entorno virtual
 
-# 3. Activalo
-# Windows:
-.venv\Scripts\activate
-# Linux/Mac:
+En Windows (PowerShell):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+En Linux o macOS:
+
+```bash
+python -m venv .venv
 source .venv/bin/activate
-
-# 4. Instalá las dependencias
-uv pip install -e .
 ```
 
-Sin uv, el mismo resultado se logra con `python -m venv .venv`, activando el entorno y corriendo `pip install -e .`. Para replicar exactamente nuestro entorno, incluidas las dependencias transitivas, está `pip install -r requirements.txt`.
+### 3. Instalar dependencias
 
-**5. Descargá los datos.** Seguí los pasos de [data/README.md](data/README.md) para bajar los dos CSV oficiales y dejarlos en `data/raw/`. Después verificalos:
+Para instalar las dependencias de la aplicación y las herramientas de desarrollo:
 
 ```bash
-python -m src.data
+python -m pip install --upgrade pip
+pip install -e ".[dev,demo]"
 ```
 
-El proyecto no usa variables de entorno ni credenciales, así que no hace falta un archivo `.env`.
+### 4. Preparar el dataset (para entrenamiento y evaluación)
+
+Si querés entrenar o evaluar los modelos desde cero, descargá los archivos originales y seguí las instrucciones de [`data/README.md`](data/README.md).
+
+La aplicación Streamlit no necesita que descargues manualmente el dataset: obtiene el modelo binario preentrenado durante la primera inferencia y verifica su integridad mediante SHA-256.
 
 ---
 
-## ▶️ Uso
+## 🚀 Uso
 
-Todos los comandos se corren desde la raíz del repositorio, con el entorno activado.
+El proyecto ofrece tres formas de utilizar el sistema: una aplicación interactiva, ejecución mediante Docker e inferencia desde la línea de comandos.
+
+### 1. Aplicación interactiva con Streamlit
+
+Con el entorno virtual activado y las dependencias instaladas, ejecutá:
 
 ```bash
-# Cross-validation, elección del umbral y entrenamiento del modelo final (guarda models/*.joblib)
-python -m src.train --model xgb                       # tarea binaria (también: heuristic, lr)
-python -m src.train --task multiclass --model xgb     # tarea multiclase
-
-# Evaluación final sobre el test, con los modelos ya entrenados
-python -m src.evaluate --task binary --model xgb      # también: heuristic, lr
-python -m src.evaluate --task multiclass --model xgb
-
-# Clasificar un CSV de flujos con el modelo guardado
-python -m src.inference --input examples/flujos_ejemplo.csv --task binary --output predicciones.csv
-python -m src.inference --input examples/flujos_ejemplo.csv --task multiclass --output predicciones.csv
+streamlit run app.py
 ```
 
-Entrenar los 6 modelos (3 por tarea) tarda unos 9 minutos en nuestra máquina. Cada corrida de `train.py` imprime las métricas de cada fold y su promedio, y guarda el modelo y sus métricas en `models/` y `reports/metrics/`.
+La aplicación estará disponible en `http://localhost:8501`.
 
-`inference.py` verifica que el CSV tenga las 42 columnas que espera el modelo (si falta alguna, corta con un error que dice cuáles; si sobran, las ignora con un aviso), aplica el preprocesamiento y el umbral guardados, y escribe un CSV con el `id`, la probabilidad y la etiqueta de cada flujo. La salida esperada es la de la captura de la [Demo](#-demo). En la tarea multiclase devuelve la categoría y su probabilidad.
+Desde la interfaz podés cargar un archivo CSV con flujos de red, obtener las predicciones del modelo binario XGBoost y descargar los resultados.
 
-`evaluate.py` no entrena nada: carga el modelo guardado y calcula las métricas sobre el test. Como las métricas del test ya están en el repositorio, para volver a evaluar hay que borrar antes los `reports/metrics/*_test.json`; si no, se niega a correr, para que el test no se evalúe dos veces sin querer. Con `--split train` se puede probar el script sin tocar el test.
+El modelo preentrenado se descarga automáticamente durante la primera inferencia. Antes de utilizarlo, la aplicación verifica su integridad mediante SHA-256.
 
-Los notebooks se abren con Jupyter (o desde VS Code) usando el kernel del entorno `.venv`. `01_eda_minimo.ipynb` necesita los datos y `02_analisis_test.ipynb` necesita además los modelos entrenados.
+### 2. Ejecutar con Docker
 
----
+También podés construir y ejecutar la aplicación dentro de un contenedor:
 
-## 🗺️ Roadmap
+```bash
+docker build -t nids-unsw-nb15 .
+docker run --rm -p 8501:8501 nids-unsw-nb15
+```
 
-- [ ] Entrenar sin las variables de TTL (`sttl`, `dttl`, `ct_state_ttl`) para medir cuánto dependen los modelos de ese sesgo y si se vuelven más robustos en el test.
-- [ ] Evaluar sobre la parte del test que no aparece en el train, y recalibrar el umbral con tráfico de la red donde se vaya a usar.
-- [ ] Probar unas pocas configuraciones de XGBoost con cross-validation y analizar qué variables pesan más en las predicciones.
-- [ ] Sumar tests automáticos de la carga de datos y de `inference.py`, y una demo interactiva que clasifique un CSV subido por el usuario.
+Luego ingresá a `http://localhost:8501` desde el navegador.
+
+### 3. Inferencia desde la consola
+
+Para clasificar flujos de red sin utilizar la interfaz gráfica, podés ejecutar el módulo de inferencia:
+
+```bash
+python -m src.inference --input examples/flujos_ejemplo.csv --task binary --model xgb --output predicciones_demo.csv
+```
+
+Parámetros principales:
+
+- `--input`: archivo CSV de entrada.
+- `--task`: tarea de clasificación (`binary` o `multiclass`).
+- `--model`: modelo a utilizar (`heuristic`, `lr` o `xgb`).
+- `--output`: archivo CSV donde se guardarán las predicciones.
+
+En la tarea binaria, el resultado incluye la etiqueta predicha y la probabilidad estimada de ataque. En la tarea multiclase, incluye la categoría predicha y su probabilidad.
+
+El archivo `examples/flujos_ejemplo.csv` contiene 20 flujos de muestra para probar la inferencia.
+
+Para utilizar los modelos desde la consola, deben estar disponibles los artefactos correspondientes en el directorio `models/`.
+
+### 4. Ejecutar las pruebas
+
+Para ejecutar la suite de pruebas automatizadas:
+
+```bash
+python -m pytest -v
+```
+
+Las pruebas cubren la preparación de datos, la validación de entradas, las métricas y el comportamiento de la validación cruzada.
+
+El repositorio también incluye un workflow de GitHub Actions que ejecuta las pruebas automáticamente ante cambios mediante push o pull request.
 
 ---
 
 ## 👥 Autores
 
-- **Maximo Agustin Rodeyro** — [GitHub](https://github.com/agusclap). Configuración, carga de datos, preprocesamiento, entrenamiento con cross-validation, evaluación, script de inferencia y documentación.
-- **Lautaro Niccolini** — [GitHub](https://github.com/Lauti00). Análisis exploratorio, baselines y métricas, matrices de confusión y curvas ROC, y prueba de reproducibilidad en otra máquina.
+Proyecto desarrollado en equipo para la asignatura Inteligencia Artificial de Ingeniería en Informática.
 
-Trabajamos con la rama `main` siempre estable y una rama por tarea. En cada commit indicamos qué se hizo y cuántas horas llevó, por ejemplo `feat(data): verificación MD5 de los CSV oficiales [0.5h]`.
+- **Lautaro Niccolini**
+- **Máximo Agustín Rodeyro**
+
+El desarrollo incluyó el análisis del dataset, la preparación de datos, la implementación y evaluación de modelos, el análisis de errores, las pruebas automatizadas y la aplicación interactiva.
 
 ---
 
 ## 📄 Licencia
 
-El código de este proyecto está bajo la licencia [MIT](LICENSE). Ver el archivo `LICENSE` para más detalle. El dataset UNSW-NB15 no se redistribuye en este repositorio y tiene sus propias condiciones de uso (ver [El dataset](#-el-dataset)).
+Este proyecto se distribuye bajo la licencia [MIT](LICENSE).
+
+La licencia del código del proyecto no modifica las condiciones de uso del dataset UNSW-NB15. Para conocer su procedencia y condiciones, consultá la [fuente oficial](https://research.unsw.edu.au/projects/unsw-nb15-dataset).
 
 ---
 
@@ -382,4 +489,4 @@ El código de este proyecto está bajo la licencia [MIT](LICENSE). Ver el archiv
 - Moustafa, N. y Slay, J. (2016). The evaluation of Network Anomaly Detection Systems: Statistical analysis of the UNSW-NB15 dataset and the comparison with the KDD99 dataset. *Information Security Journal: A Global Perspective*.
 - UNSW Canberra. The UNSW-NB15 Dataset. https://research.unsw.edu.au/projects/unsw-nb15-dataset
 - Documentación de [scikit-learn](https://scikit-learn.org/stable/) (`Pipeline`, `ColumnTransformer`, `StratifiedGroupKFold`) y de [XGBoost](https://xgboost.readthedocs.io/).
-- Al Ing. Hernando Alexis González, por la revisión del proyecto y la recomendación de agrupar las filas repetidas en la cross-validation.
+- Al Ing. Hernando Alexis González, por la revisión del proyecto y la recomendación de agrupar las filas repetidas en la validación cruzada.
