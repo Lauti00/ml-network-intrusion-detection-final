@@ -1,11 +1,12 @@
 
-"""Predicción sobre un CSV de flujos usando un modelo ya entrenado con train.py."""
+"""Predicción sobre un CSV de flujos usando un modelo ya entrenado."""
 import argparse
 
 import joblib
 import pandas as pd
 
 from src.config import CATEGORICAL_COLS, ID_COL, MODELS_DIR
+from src.prioritization import prioritize_alerts
 
 
 def load_bundle(task: str, model: str) -> dict:
@@ -71,7 +72,7 @@ def validate_input(df: pd.DataFrame, expected: list[str]) -> pd.DataFrame:
 
 
 def predict(df: pd.DataFrame, task: str, model: str) -> pd.DataFrame:
-    """Devuelve un DataFrame con la predicción y su probabilidad para cada flujo."""
+    """Devuelve predicciones y, en binario, su priorización operativa."""
     bundle = load_bundle(task, model)
     pipeline = bundle["pipeline"]
     expected = list(pipeline.feature_names_in_)
@@ -95,6 +96,10 @@ def predict(df: pd.DataFrame, task: str, model: str) -> pd.DataFrame:
         out["etiqueta"] = pd.Series(pred, index=df.index).map(
             {0: "normal", 1: "ataque"}
         )
+
+        # Capa adicional: no modifica ni la probabilidad ni la clasificación.
+        out = prioritize_alerts(df, out)
+
     else:
         proba = pipeline.predict_proba(X)
         pred_idx = proba.argmax(axis=1)
@@ -109,9 +114,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Predicción de flujos de red con un modelo entrenado"
     )
-    parser.add_argument("--input", required=True, help="CSV con los flujos a clasificar")
-    parser.add_argument("--task", choices=["binary", "multiclass"], default="binary")
-    parser.add_argument("--model", choices=["heuristic", "lr", "xgb"], default="xgb")
+    parser.add_argument(
+        "--input", required=True, help="CSV con los flujos a clasificar"
+    )
+    parser.add_argument(
+        "--task", choices=["binary", "multiclass"], default="binary"
+    )
+    parser.add_argument(
+        "--model", choices=["heuristic", "lr", "xgb"], default="xgb"
+    )
     parser.add_argument("--output", default="predicciones.csv")
     args = parser.parse_args()
 
@@ -122,3 +133,11 @@ if __name__ == "__main__":
     print(f"{len(result)} flujos clasificados -> {args.output}")
     column = "etiqueta" if args.task == "binary" else "categoria"
     print(result[column].value_counts().to_string())
+
+    if args.task == "binary":
+        print("\nAlertas por prioridad:")
+        print(
+            result.loc[result["prediccion"] == 1, "prioridad"]
+            .value_counts()
+            .to_string()
+        )

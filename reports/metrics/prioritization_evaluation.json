@@ -1,0 +1,97 @@
+{
+    "evaluated_alerts": 53888,
+    "actual_attacks_in_alerts": 44520,
+    "ranking_comparison": [
+        {
+            "k": 10,
+            "precision_probabilidad": 1.0,
+            "precision_priorizacion": 1.0,
+            "recall_probabilidad": 0.00022461814914645105,
+            "recall_priorizacion": 0.00022461814914645105,
+            "fp_probabilidad": 0,
+            "fp_priorizacion": 0
+        },
+        {
+            "k": 50,
+            "precision_probabilidad": 1.0,
+            "precision_priorizacion": 1.0,
+            "recall_probabilidad": 0.0011230907457322552,
+            "recall_priorizacion": 0.0011230907457322552,
+            "fp_probabilidad": 0,
+            "fp_priorizacion": 0
+        },
+        {
+            "k": 100,
+            "precision_probabilidad": 1.0,
+            "precision_priorizacion": 1.0,
+            "recall_probabilidad": 0.0022461814914645105,
+            "recall_priorizacion": 0.0022461814914645105,
+            "fp_probabilidad": 0,
+            "fp_priorizacion": 0
+        },
+        {
+            "k": 500,
+            "precision_probabilidad": 1.0,
+            "precision_priorizacion": 1.0,
+            "recall_probabilidad": 0.011230907457322551,
+            "recall_priorizacion": 0.011230907457322551,
+            "fp_probabilidad": 0,
+            "fp_priorizacion": 0
+        },
+        {
+            "k": 1000,
+            "precision_probabilidad": 1.0,
+            "precision_priorizacion": 1.0,
+            "recall_probabilidad": 0.022461814914645103,
+            "recall_priorizacion": 0.022461814914645103,
+            "fp_probabilidad": 0,
+            "fp_priorizacion": 0
+        },
+        {
+            "k": 2500,
+            "precision_probabilidad": 1.0,
+            "precision_priorizacion": 1.0,
+            "recall_probabilidad": 0.05615453728661276,
+            "recall_priorizacion": 0.05615453728661276,
+            "fp_probabilidad": 0,
+            "fp_priorizacion": 0
+        },
+        {
+            "k": 5000,
+            "precision_probabilidad": 1.0,
+            "precision_priorizacion": 1.0,
+            "recall_probabilidad": 0.11230907457322552,
+            "recall_priorizacion": 0.11230907457322552,
+            "fp_probabilidad": 0,
+            "fp_priorizacion": 0
+        },
+        {
+            "k": 10000,
+            "precision_probabilidad": 1.0,
+            "precision_priorizacion": 1.0,
+            "recall_probabilidad": 0.22461814914645103,
+            "recall_priorizacion": 0.22461814914645103,
+            "fp_probabilidad": 0,
+            "fp_priorizacion": 0
+        },
+        {
+            "k": 20000,
+            "precision_probabilidad": 1.0,
+            "precision_priorizacion": 1.0,
+            "recall_probabilidad": 0.44923629829290207,
+            "recall_priorizacion": 0.44923629829290207,
+            "fp_probabilidad": 0,
+            "fp_priorizacion": 0
+        },
+        {
+            "k": 40000,
+            "precision_probabilidad": 0.988025,
+            "precision_priorizacion": 0.988025,
+            "recall_probabilidad": 0.8877133872416891,
+            "recall_priorizacion": 0.8877133872416891,
+            "fp_probabilidad": 479,
+            "fp_priorizacion": 479
+        }
+    ],
+    "interpretation": "Evaluación offline sobre el conjunto oficial de test. Las etiquetas reales se utilizan solo para medir los resultados, nunca para generar las prioridades."
+}
