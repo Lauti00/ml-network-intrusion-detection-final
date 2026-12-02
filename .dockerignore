@@ -1,0 +1,35 @@
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Datos del dataset
+data/
+*.csv
+*.zip
+*.parquet
+
+# Modelos entrenados
+models/
+
+# Caché y archivos temporales de Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Herramientas de desarrollo
+.git/
+.github/
+.vscode/
+.idea/
+
+# Archivos locales y secretos
+.env
+.env.*
+*.log
+
+# Documentación y material que no necesita la aplicación
+docs/
+*.md
