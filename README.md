@@ -1,4 +1,3 @@
-# Detección de intrusiones en redes con Machine Learning
 
 <div align="center">
 
